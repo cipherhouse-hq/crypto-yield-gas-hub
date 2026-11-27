@@ -30,6 +30,8 @@ node test.js
 
 - [Crypto Alpha Scanner](https://quietstack-labs.github.io/crypto-alpha-scanner/)
 - [Base USDC Allowance Check](https://quietstack-labs.github.io/base-usdc-allowance-check/)
+- [Freelancer Invoice & USDC Kit ($29)](https://playmaster72.gumroad.com/l/zbldni): invoice templates and a USDC/stablecoin payment workflow for freelancers paid in crypto.
+- [All QuietStack tools & kits](https://quietstack-labs.github.io/)
 
 ## B2B Sponsorship & White-Label Widget Inquiries
 
