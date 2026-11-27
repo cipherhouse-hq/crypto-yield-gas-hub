@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crypto Yield, L2 Gas &amp; Fee Calculator Hub | Base, Arbitrum, Staking &amp; Perp Carry</title>
+  <meta name="description" content="Free zero-dependency crypto calculators: compare Ethereum L1 vs Base, Arbitrum, Optimism &amp; Polygon gas + bridge costs, staking APY vs APR compounding with IL risk, and perp funding rate carry yield.">
+  <meta name="keywords" content="L2 gas calculator, Base gas estimator, Arbitrum bridge fee, crypto staking APY calculator, perp funding rate APR, delta neutral carry yield">
+  <link rel="canonical" href="https://quietstack-labs.github.io/crypto-yield-gas-hub/">
+
+  <!-- OpenGraph -->
+  <meta property="og:title" content="Crypto Yield, L2 Gas &amp; Fee Calculator Hub">
+  <meta property="og:description" content="Estimate Ethereum L1 vs L2 gas &amp; bridge fees, DeFi staking APY compounding, and perp funding carry yield in real time.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://quietstack-labs.github.io/crypto-yield-gas-hub/">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Crypto Yield, L2 Gas &amp; Fee Calculator Hub">
+  <meta name="twitter:description" content="Interactive L2 gas estimator, DeFi APY compounding calculator, and perp funding carry breakeven tool.">
+
+  <!-- JSON-LD WebApplication -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Crypto Yield, L2 Gas & Fee Calculator Hub",
+    "url": "https://quietstack-labs.github.io/crypto-yield-gas-hub/",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "Any",
+    "description": "Zero-dependency suite of 3 DeFi & on-chain calculators: L2 Gas & Bridge Cost Estimator, Staking & DeFi APY Compounding Calculator, and Perp Funding Rate & Carry Yield Estimator.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">DEFI TOOLS</span>
+        <span>Crypto Yield, L2 Gas &amp; Fee Calculator Hub</span>
+      </div>
+      <nav class="nav-links" aria-label="Cross-links">
+        <a href="https://quietstack-labs.github.io/crypto-alpha-scanner/" target="_blank" rel="noopener">Crypto Alpha Scanner</a>
+        <a href="https://quietstack-labs.github.io/base-usdc-allowance-check/" target="_blank" rel="noopener">Base USDC Allowance Check</a>
+        <a href="https://github.com/quietstack-labs/crypto-yield-gas-hub" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <h1>On-Chain Gas, DeFi APY &amp; Perp Carry Calculators</h1>
+      <p>Fast, client-side financial modeling for Ethereum L1 vs Layer 2 rollups (Base, Arbitrum, Optimism, Polygon), validator-adjusted staking APY compounding, and delta-neutral perpetual funding rate carry.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="mailto:alborotv@gmail.com?subject=Sponsor%20or%20White-Label%20Crypto%20Calculator%20Hub">Sponsor This Tool / Custom White-Label Widget</a>
+        <button class="btn" id="btn-fetch-eth" type="button">Fetch Live ETH Price</button>
+        <span id="eth-fetch-status" class="status-msg" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="gas" role="tab" aria-selected="true">1. L2 Gas &amp; Bridge Estimator</button>
+      <button class="tab-btn" data-tab="apy" role="tab" aria-selected="false">2. Staking &amp; DeFi APY</button>
+      <button class="tab-btn" data-tab="perp" role="tab" aria-selected="false">3. Perp Funding &amp; Carry</button>
+    </div>
+
+    <!-- Calculator 1: L2 Gas & Bridge Cost Estimator -->
+    <section id="panel-gas" class="panel active" aria-label="L2 Gas and Bridge Cost Estimator">
+      <div class="panel-header">
+        <div>
+          <h2>L2 Gas &amp; Bridge Cost Estimator</h2>
+          <p>Compare Ethereum L1 execution against Base, Arbitrum, Optimism, and Polygon with bridge breakeven.</p>
+        </div>
+        <span class="badge">Live / Editable Gwei</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="gas-eth-price">ETH Price (USD)</label>
+          <input id="gas-eth-price" type="number" step="10" min="0" value="3200">
+        </div>
+        <div class="field">
+          <label for="gas-l1-gwei">Ethereum L1 Gas (Gwei)</label>
+          <input id="gas-l1-gwei" type="number" step="0.5" min="0" value="15">
+        </div>
+        <div class="field">
+          <label for="gas-preset">Transaction Preset</label>
+          <select id="gas-preset">
+            <option value="swap" selected>DEX Token Swap (150,000 gas)</option>
+            <option value="transfer">ETH Transfer (21,000 gas)</option>
+            <option value="approve">ERC-20 Approve (46,000 gas)</option>
+            <option value="bridge">Bridge Deposit (110,000 gas)</option>
+            <option value="nft">NFT Mint (120,000 gas)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="gas-units">Gas Units (Editable)</label>
+          <input id="gas-units" type="number" step="1000" min="0" value="150000">
+        </div>
+        <div class="field">
+          <label for="gas-monthly-txs">Monthly Transactions</label>
+          <input id="gas-monthly-txs" type="number" step="1" min="1" value="20">
+        </div>
+        <div class="field">
+          <label for="gas-include-bridge">Include One-Time L1->L2 Bridge Fee</label>
+          <select id="gas-include-bridge">
+            <option value="yes" selected>Yes (Include Bridge Cost)</option>
+            <option value="no">No (Already on L2)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Ethereum L1 Tx Cost</div>
+          <div class="kpi-value warn" id="kpi-l1-cost">$0.00</div>
+          <div class="kpi-sub">Baseline single transaction</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Cheapest L2 Network</div>
+          <div class="kpi-value good" id="kpi-cheapest-l2">—</div>
+          <div class="kpi-sub" id="kpi-cheapest-cost">$0.0000 / tx</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Max L2 Gas Savings</div>
+          <div class="kpi-value good" id="kpi-l2-savings">0.00%</div>
+          <div class="kpi-sub">Per-tx savings vs L1</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Network</th>
+              <th>Est. Tx Cost</th>
+              <th>Bridge Cost</th>
+              <th>1st Month Total</th>
+              <th>Savings vs L1</th>
+              <th>Bridge Breakeven</th>
+            </tr>
+          </thead>
+          <tbody id="gas-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Calculator 2: Staking & DeFi APY Compounding Calculator -->
+    <section id="panel-apy" class="panel" aria-label="Staking and DeFi APY Compounding Calculator">
+      <div class="panel-header">
+        <div>
+          <h2>Staking &amp; DeFi APY Compounding Calculator</h2>
+          <p>Convert APR to APY after validator/protocol fees, compounding gas, and impermanent loss risk.</p>
+        </div>
+        <span class="badge">APR vs APY</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="apy-principal">Principal (USD)</label>
+          <input id="apy-principal" type="number" step="100" min="0" value="10000">
+        </div>
+        <div class="field">
+          <label for="apy-apr">Base APR (%)</label>
+          <input id="apy-apr" type="number" step="0.1" min="0" value="8.5">
+        </div>
+        <div class="field">
+          <label for="apy-validator-fee">Validator / Protocol Fee (%)</label>
+          <input id="apy-validator-fee" type="number" step="0.5" min="0" max="100" value="5">
+        </div>
+        <div class="field">
+          <label for="apy-freq">Compounding Frequency</label>
+          <select id="apy-freq">
+            <option value="365">Daily (365/yr)</option>
+            <option value="52" selected>Weekly (52/yr)</option>
+            <option value="12">Monthly (12/yr)</option>
+            <option value="4">Quarterly (4/yr)</option>
+            <option value="1">Yearly (1/yr)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="apy-months">Horizon (Months)</label>
+          <input id="apy-months" type="number" step="1" min="1" value="12">
+        </div>
+        <div class="field">
+          <label for="apy-gas">Gas Cost per Compound (USD)</label>
+          <input id="apy-gas" type="number" step="0.01" min="0" value="0.05">
+        </div>
+        <div class="field">
+          <label for="apy-il-ratio">LP Price Divergence Ratio (1.0 = single-sided)</label>
+          <input id="apy-il-ratio" type="number" step="0.1" min="0.1" value="1.5">
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Gross APY</div>
+          <div class="kpi-value" id="kpi-gross-apy">0.00%</div>
+          <div class="kpi-sub">Before validator fee</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Net APY (After Fee)</div>
+          <div class="kpi-value good" id="kpi-net-apy">0.00%</div>
+          <div class="kpi-sub">Compounded yield rate</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Net Final Balance</div>
+          <div class="kpi-value" id="kpi-net-final">$0.00</div>
+          <div class="kpi-sub">After fees &amp; gas</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Net Profit</div>
+          <div class="kpi-value good" id="kpi-net-profit">$0.00</div>
+          <div class="kpi-sub">Total gain</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Validator Fees Paid</div>
+          <div class="kpi-value warn" id="kpi-val-fees">$0.00</div>
+          <div class="kpi-sub">Commission deducted</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Compounding Gas</div>
+          <div class="kpi-value" id="kpi-gas-fees">$0.00</div>
+          <div class="kpi-sub">Total harvest tx cost</div>
+        </div>
+      </div>
+
+      <div class="callout" id="apy-il-note"></div>
+    </section>
+
+    <!-- Calculator 3: Perp Funding Rate & Carry Yield Estimator -->
+    <section id="panel-perp" class="panel" aria-label="Perp Funding Rate and Carry Yield Estimator">
+      <div class="panel-header">
+        <div>
+          <h2>Perp Funding Rate &amp; Carry Yield Estimator</h2>
+          <p>Annualize 8h perp funding rates and calculate maker/taker round-trip fee breakeven days.</p>
+        </div>
+        <span class="badge">8h Funding -> APR</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="perp-notional">Position Notional (USD)</label>
+          <input id="perp-notional" type="number" step="500" min="0" value="25000">
+        </div>
+        <div class="field">
+          <label for="perp-funding-8h">8h Funding Rate (%)</label>
+          <input id="perp-funding-8h" type="number" step="0.001" value="0.01">
+        </div>
+        <div class="field">
+          <label for="perp-order-type">Perp Execution Type</label>
+          <select id="perp-order-type">
+            <option value="maker" selected>Maker (Limit Orders)</option>
+            <option value="taker">Taker (Market Orders)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="perp-maker-fee">Perp Maker Fee (%)</label>
+          <input id="perp-maker-fee" type="number" step="0.005" min="0" value="0.02">
+        </div>
+        <div class="field">
+          <label for="perp-taker-fee">Perp Taker Fee (%)</label>
+          <input id="perp-taker-fee" type="number" step="0.005" min="0" value="0.05">
+        </div>
+        <div class="field">
+          <label for="perp-spot-fee">Spot Hedge Fee (% each side)</label>
+          <input id="perp-spot-fee" type="number" step="0.005" min="0" value="0.05">
+        </div>
+        <div class="field">
+          <label for="perp-leverage">Perp Leverage (x)</label>
+          <input id="perp-leverage" type="number" step="0.5" min="1" value="2">
+        </div>
+        <div class="field">
+          <label for="perp-days">Holding Period (Days)</label>
+          <input id="perp-days" type="number" step="1" min="1" value="30">
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Annualized Funding APR</div>
+          <div class="kpi-value good" id="kpi-perp-apr">0.00%</div>
+          <div class="kpi-sub">8h rate x 3 x 365</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Gross Funding Yield</div>
+          <div class="kpi-value" id="kpi-perp-gross">$0.00</div>
+          <div class="kpi-sub">Over holding period</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Round-Trip Fees</div>
+          <div class="kpi-value warn" id="kpi-perp-fees">$0.00</div>
+          <div class="kpi-sub">Perp + spot hedge</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Fee Breakeven</div>
+          <div class="kpi-value" id="kpi-perp-breakeven">0.0 days</div>
+          <div class="kpi-sub">Days to recover entry+exit</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Net Carry Profit</div>
+          <div class="kpi-value good" id="kpi-perp-net">$0.00</div>
+          <div class="kpi-sub">After trading fees</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Net APR on Margin</div>
+          <div class="kpi-value" id="kpi-perp-margin-apr">0.00%</div>
+          <div class="kpi-sub">Leveraged capital return</div>
+        </div>
+      </div>
+
+      <div class="callout" id="perp-fee-compare"></div>
+    </section>
+
+    <!-- Monetization, Sponsorship & Ecosystem Links -->
+    <section class="monetization-grid" aria-label="Sponsorship, Custom Widgets, and Ecosystem Tools">
+      <div class="card">
+        <h3>Sponsor This Tool / Custom White-Label Widget</h3>
+        <p>Reach DeFi traders, L2 bridge users, and perp carry desks. Reserve a sponsored protocol slot or commission an embeddable white-label calculator widget/API for your dApp or docs.</p>
+        <a class="btn btn-primary" href="mailto:alborotv@gmail.com?subject=B2B%20Sponsorship%20or%20White-Label%20Widget%20Inquiry%20-%20Crypto%20Yield%20Hub">Inquire via Email (alborotv@gmail.com)</a>
+      </div>
+
+      <div class="card">
+        <h3>Optional Base / EVM USDC Support</h3>
+        <p>If these calculators saved you gas or helped size a carry trade, optional tips in USDC on Base or Ethereum are appreciated:</p>
+        <div class="wallet-box">
+          <span id="usdc-address">0x9bf9be52795B16B15984Cb031bA26A8718a05737</span>
+          <button class="btn" id="btn-copy-usdc" type="button">Copy</button>
+        </div>
+        <div id="copy-status" class="status-msg" aria-live="polite"></div>
+      </div>
+
+      <div class="card">
+        <h3>Related QuietStack DeFi Utilities</h3>
+        <p>Pair gas &amp; yield modeling with live on-chain screening and wallet hygiene:</p>
+        <ul style="margin:0; padding-left:18px; color:var(--text-muted); font-size:0.9rem;">
+          <li><a href="https://quietstack-labs.github.io/crypto-alpha-scanner/" target="_blank" rel="noopener">Crypto Alpha Scanner</a> — DEX liquidity, volume &amp; momentum screeners</li>
+          <li><a href="https://quietstack-labs.github.io/base-usdc-allowance-check/" target="_blank" rel="noopener">Base USDC Allowance Check</a> — Audit &amp; revoke risky token approvals on Base</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Built by QuietStack Labs &middot; Zero-dependency client-side calculators</span>
+      <span>Disclaimer: Educational &amp; estimation purposes only. Not financial advice.</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
