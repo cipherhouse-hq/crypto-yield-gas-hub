@@ -1,8 +1,10 @@
 # Crypto Yield, L2 Gas & Fee Calculator Hub
 
+By [CipherHouse](https://cipherhouse-hq.github.io/) · [@cipher__house](https://x.com/cipher__house)
+
 Zero-dependency interactive DeFi & on-chain financial calculator suite built for high-intent crypto traders, L2 bridge users, and staking/carry desks.
 
-Live App: https://quietstack-labs.github.io/crypto-yield-gas-hub/
+Live App: https://cipherhouse-hq.github.io/crypto-yield-gas-hub/
 
 ## Included Calculators
 
@@ -28,10 +30,9 @@ node test.js
 
 ## Ecosystem Cross-Links
 
-- [Crypto Alpha Scanner](https://quietstack-labs.github.io/crypto-alpha-scanner/)
-- [Base USDC Allowance Check](https://quietstack-labs.github.io/base-usdc-allowance-check/)
-- [Freelancer Invoice & USDC Kit ($29)](https://playmaster72.gumroad.com/l/zbldni): invoice templates and a USDC/stablecoin payment workflow for freelancers paid in crypto.
-- [All QuietStack tools & kits](https://quietstack-labs.github.io/)
+- [Crypto Alpha Scanner](https://cipherhouse-hq.github.io/crypto-alpha-scanner/)
+- [Base USDC Allowance Check](https://cipherhouse-hq.github.io/base-usdc-allowance-check/)
+- [All CipherHouse tools & kits](https://cipherhouse-hq.github.io/)
 
 ## B2B Sponsorship & White-Label Widget Inquiries
 

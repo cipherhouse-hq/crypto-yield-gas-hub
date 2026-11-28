@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://quietstack-labs.github.io/crypto-yield-gas-hub/sitemap.xml
+Sitemap: https://cipherhouse-hq.github.io/crypto-yield-gas-hub/sitemap.xml
