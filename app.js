@@ -7,6 +7,8 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  var X402_API_BASE = 'https://cipherhouse-x402-api.pages.dev';
+
   var GAS_PRESETS = {
     transfer: { label: 'ETH Transfer', gasUnits: 21000 },
     approve: { label: 'ERC-20 Approve', gasUnits: 46000 },
@@ -73,6 +75,63 @@
     return num < 0 ? 0 : num;
   }
 
+  function parseHexGasPriceGwei(hexWei) {
+    if (typeof hexWei !== 'string' || !/^0x[0-9a-fA-F]+$/.test(hexWei.trim())) {
+      return null;
+    }
+    var wei = parseInt(hexWei.trim(), 16);
+    if (!Number.isFinite(wei) || wei <= 0) return null;
+    var gwei = wei / 1e9;
+    return Math.max(0.01, Number(gwei.toFixed(3)));
+  }
+
+  function parseEthPricePayload(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.data && payload.data.amount !== undefined) {
+      var cb = Number(payload.data.amount);
+      if (Number.isFinite(cb) && cb > 0) return Number(cb.toFixed(2));
+    }
+    if (payload.ethereum && payload.ethereum.usd !== undefined) {
+      var cg = Number(payload.ethereum.usd);
+      if (Number.isFinite(cg) && cg > 0) return Number(cg.toFixed(2));
+    }
+    if (payload.price !== undefined) {
+      var direct = Number(payload.price);
+      if (Number.isFinite(direct) && direct > 0) return Number(direct.toFixed(2));
+    }
+    return null;
+  }
+
+  function normalizeFundingMarkets(payload) {
+    var list = payload && Array.isArray(payload.markets) ? payload.markets : [];
+    return list
+      .filter(function (m) {
+        return m && typeof m.symbol === 'string' && Number.isFinite(Number(m.fundingRate8hPct));
+      })
+      .map(function (m) {
+        var raw8h = Number(m.fundingRate8hPct);
+        var abs8h = Math.abs(raw8h);
+        var annualizedAbsPct = Number.isFinite(Number(m.fundingAnnualizedPct))
+          ? Math.abs(Number(m.fundingAnnualizedPct))
+          : abs8h * 3 * 365;
+        var isLongPerpCollect = raw8h < 0 || m.carryBias === 'long_perp_collect';
+        return {
+          symbol: m.symbol.toUpperCase(),
+          rawFunding8hPct: raw8h,
+          collectRate8hPct: Number(abs8h.toFixed(4)),
+          annualizedAbsPct: Number(annualizedAbsPct.toFixed(1)),
+          strategyLabel: isLongPerpCollect ? 'Long Perp + Short Hedge' : 'Short Perp + Long Spot',
+          shortBias: isLongPerpCollect ? 'Long Perp' : 'Short Perp',
+          openInterestUsd: clampNonNegative(m.openInterestUsd, 0),
+          markPrice: clampNonNegative(m.markPrice, 0)
+        };
+      })
+      .sort(function (a, b) {
+        return b.collectRate8hPct - a.collectRate8hPct;
+      })
+      .slice(0, 5);
+  }
+
   /**
    * 1. L2 Gas & Bridge Cost Estimator
    */
@@ -84,7 +143,6 @@
     var monthlyTxs = Math.max(1, Math.round(clampNonNegative(params.monthlyTxs, 20)));
     var includeBridge = params.includeBridge !== false;
 
-    // L1 cost = gasUnits * l1GasGwei * 1e-9 ETH * ethPriceUsd
     var l1TxEth = gasUnits * l1GasGwei * 1e-9;
     var l1TxUsd = l1TxEth * ethPriceUsd;
 
@@ -179,8 +237,6 @@
     var netProfitUsd = netFinalUsd - principalUsd;
     var netEffectiveReturnPct = principalUsd > 0 ? (netProfitUsd / principalUsd) * 100 : 0;
 
-    // Standard Uniswap v2 50/50 Impermanent Loss formula:
-    // IL = 2 * sqrt(k) / (1 + k) - 1 (negative number representing % loss vs HODL)
     var ilDecimal = (2 * Math.sqrt(priceRatio)) / (1 + priceRatio) - 1;
     var impermanentLossPct = Math.abs(ilDecimal) * 100;
     var ilExceedsYield = impermanentLossPct > Math.max(0, netEffectiveReturnPct);
@@ -219,13 +275,12 @@
     var holdingDays = Math.max(1, clampNonNegative(params.holdingDays, 30));
     var orderType = params.orderType === 'taker' ? 'taker' : 'maker';
 
-    var periodsPerDay = 3; // 8-hour funding intervals
+    var periodsPerDay = 3;
     var dailyFundingPct = funding8hPct * periodsPerDay;
     var annualizedAprPct = dailyFundingPct * 365;
 
     var grossFundingYieldUsd = notionalUsd * (funding8hPct / 100) * periodsPerDay * holdingDays;
 
-    // Round-trip perp fee (entry + exit) + round-trip spot hedge fee if cash-and-carry
     var selectedPerpFeePct = orderType === 'taker' ? takerFeePct : makerFeePct;
     var perpRoundTripFeeUsd = notionalUsd * (selectedPerpFeePct / 100) * 2;
     var spotRoundTripFeeUsd = notionalUsd * (spotHedgeFeePct / 100) * 2;
@@ -285,9 +340,45 @@
     return val.toFixed(d) + '%';
   }
 
+  function buildGasActionSummary(res) {
+    if (!res || !res.cheapestL2) {
+      return 'Model your monthly swaps to compare L2 execution savings and pre-trade safety checks.';
+    }
+    var l1Month = res.l1TxUsd * res.monthlyTxs;
+    var l2Month = res.cheapestL2.monthlyTxCostUsd;
+    var monthlySaved = Math.max(0, l1Month - l2Month);
+    return 'Moving ' + res.monthlyTxs + ' monthly txs from Ethereum L1 to ' + res.cheapestL2.name +
+      ' saves ' + formatUsd(monthlySaved, 2) + '/mo (' + formatPct(res.cheapestL2.savingsVsL1Pct, 1) +
+      ' cheaper per tx). Always screen Base/L2 tokens for hidden taxes before swapping.';
+  }
+
+  function buildPerpActionSummary(res, selectedMarket) {
+    var label = selectedMarket && selectedMarket.symbol
+      ? (selectedMarket.symbol + ' (' + selectedMarket.strategyLabel + ')')
+      : 'Custom Carry Position';
+    var breakevenText = Number.isFinite(res.breakevenDays)
+      ? (res.breakevenDays.toFixed(1) + 'd fee breakeven')
+      : 'negative/zero funding';
+    var summary = label + ': ' + formatUsd(res.netCarryProfitUsd, 2) + ' est. net carry over ' +
+      res.holdingDays + 'd (' + formatPct(res.netCarryAprOnMarginPct, 1) + ' margin APR, ' +
+      breakevenText + '). Cut hedge fees 20% on Binance or automate live alerts.';
+    var minApr = Math.max(10, Math.round(Math.abs(res.annualizedAprPct || 25)));
+    var curl = 'curl -s "' + X402_API_BASE + '/v1/pro/funding-alpha?minApr=' + minApr +
+      '" # x402 Base USDC ($0.005/call) · free preview: /v1/free/funding';
+    return {
+      kicker: selectedMarket && selectedMarket.symbol
+        ? ('LIVE CARRY MODEL · ' + selectedMarket.symbol + ' (' + selectedMarket.shortBias.toUpperCase() + ')')
+        : 'CARRY TRADE EXECUTION & AUTOMATION',
+      summary: summary,
+      curl: curl
+    };
+  }
+
   // Browser UI Controller
   function initBrowserApp() {
     if (typeof document === 'undefined') return;
+
+    var selectedMarket = null;
 
     // Tab switching
     var tabButtons = document.querySelectorAll('.tab-btn');
@@ -295,9 +386,13 @@
     tabButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
         var target = btn.getAttribute('data-tab');
-        tabButtons.forEach(function (b) { b.classList.remove('active'); });
+        tabButtons.forEach(function (b) {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
         panels.forEach(function (p) { p.classList.remove('active'); });
         btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
         var panel = document.getElementById('panel-' + target);
         if (panel) panel.classList.add('active');
       });
@@ -316,30 +411,133 @@
       });
     }
 
-    // Optional live ETH price fetch (CoinGecko public endpoint, graceful fallback)
-    var fetchBtn = document.getElementById('btn-fetch-eth');
-    var fetchStatus = document.getElementById('eth-fetch-status');
-    if (fetchBtn) {
-      fetchBtn.addEventListener('click', function () {
-        if (fetchStatus) fetchStatus.textContent = 'Fetching live ETH price...';
-        fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd')
-          .then(function (res) {
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.json();
-          })
-          .then(function (data) {
-            if (data && data.ethereum && data.ethereum.usd) {
-              document.getElementById('gas-eth-price').value = data.ethereum.usd;
-              if (fetchStatus) fetchStatus.textContent = 'Updated ETH price: $' + data.ethereum.usd;
-              renderGas();
-            } else {
-              throw new Error('Unexpected response');
-            }
-          })
-          .catch(function () {
-            if (fetchStatus) fetchStatus.textContent = 'Live fetch unavailable; using editable manual inputs.';
-          });
+    function fetchEthPriceLive() {
+      return fetch('https://api.coinbase.com/v2/prices/ETH-USD/spot')
+        .then(function (res) {
+          if (!res.ok) throw new Error('Coinbase HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          var p = parseEthPricePayload(data);
+          if (p) return { price: p, source: 'Coinbase' };
+          throw new Error('Bad Coinbase payload');
+        })
+        .catch(function () {
+          return fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd')
+            .then(function (res) {
+              if (!res.ok) throw new Error('CoinGecko HTTP ' + res.status);
+              return res.json();
+            })
+            .then(function (data) {
+              var p = parseEthPricePayload(data);
+              if (p) return { price: p, source: 'CoinGecko' };
+              throw new Error('Bad CoinGecko payload');
+            });
+        });
+    }
+
+    function fetchL1GweiLive() {
+      var rpcPayload = JSON.stringify({ jsonrpc: '2.0', method: 'eth_gasPrice', params: [], id: 1 });
+      return fetch('https://ethereum-rpc.publicnode.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: rpcPayload
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error('RPC HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          var gwei = data && data.result ? parseHexGasPriceGwei(data.result) : null;
+          if (gwei !== null) return { gwei: gwei, source: 'Ethereum RPC' };
+          throw new Error('Bad RPC payload');
+        });
+    }
+
+    function renderFundingChips(markets) {
+      var container = document.getElementById('funding-chips');
+      var statusEl = document.getElementById('live-funding-status');
+      if (!container) return;
+      if (!markets.length) {
+        if (statusEl) statusEl.textContent = 'Live feed unavailable; enter custom 8h funding rate below.';
+        return;
+      }
+      container.innerHTML = '';
+      markets.forEach(function (m, idx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'funding-chip' + (idx === 0 && selectedMarket && selectedMarket.symbol === m.symbol ? ' active' : '');
+        btn.setAttribute('data-umami-event', 'funding-preset-click');
+        btn.innerHTML = '<span>' + m.symbol + '</span>' +
+          '<span class="funding-chip-rate">' + formatPct(m.annualizedAbsPct, 0) + ' APR</span>' +
+          '<span class="funding-chip-bias">' + m.shortBias + '</span>';
+        btn.addEventListener('click', function () {
+          selectedMarket = m;
+          var inputEl = document.getElementById('perp-funding-8h');
+          if (inputEl) inputEl.value = m.collectRate8hPct;
+          container.querySelectorAll('.funding-chip').forEach(function (c) { c.classList.remove('active'); });
+          btn.classList.add('active');
+          renderPerp();
+        });
+        container.appendChild(btn);
       });
+      if (statusEl) {
+        statusEl.textContent = 'Top ' + markets.length + ' live Hyperliquid carry extremes — click any pair to load';
+      }
+    }
+
+    function fetchFundingLive() {
+      return fetch(X402_API_BASE + '/v1/free/funding')
+        .then(function (res) {
+          if (!res.ok) throw new Error('x402 funding HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          var markets = normalizeFundingMarkets(data);
+          renderFundingChips(markets);
+          return markets;
+        })
+        .catch(function () {
+          var statusEl = document.getElementById('live-funding-status');
+          if (statusEl) statusEl.textContent = 'Offline fallback — enter any custom 8h funding rate below.';
+          return [];
+        });
+    }
+
+    function syncAllLiveFeeds() {
+      var fetchStatus = document.getElementById('eth-fetch-status');
+      var gasBadge = document.getElementById('gas-live-badge');
+      if (fetchStatus) fetchStatus.textContent = 'Syncing live ETH price, L1 Gwei & Hyperliquid funding...';
+
+      Promise.allSettled([fetchEthPriceLive(), fetchL1GweiLive(), fetchFundingLive()]).then(function (results) {
+        var parts = [];
+        if (results[0].status === 'fulfilled' && results[0].value) {
+          var ethInput = document.getElementById('gas-eth-price');
+          if (ethInput) ethInput.value = results[0].value.price;
+          parts.push('ETH ' + formatUsd(results[0].value.price, 2));
+        }
+        if (results[1].status === 'fulfilled' && results[1].value) {
+          var gweiInput = document.getElementById('gas-l1-gwei');
+          if (gweiInput) gweiInput.value = results[1].value.gwei;
+          parts.push('L1 ' + results[1].value.gwei + ' Gwei');
+          if (gasBadge) gasBadge.textContent = 'Live: ' + results[1].value.gwei + ' Gwei';
+        }
+        if (results[2].status === 'fulfilled' && Array.isArray(results[2].value) && results[2].value.length) {
+          parts.push('HL Top: ' + results[2].value[0].symbol + ' ' + formatPct(results[2].value[0].annualizedAbsPct, 0) + ' APR');
+        }
+        renderGas();
+        renderPerp();
+        if (fetchStatus) {
+          fetchStatus.textContent = parts.length
+            ? ('Live synced: ' + parts.join(' · '))
+            : 'Live feeds unavailable; using editable manual inputs.';
+        }
+      });
+    }
+
+    var fetchBtn = document.getElementById('btn-fetch-eth');
+    if (fetchBtn) {
+      fetchBtn.addEventListener('click', syncAllLiveFeeds);
     }
 
     // Copy USDC address
@@ -354,6 +552,23 @@
           });
         } else if (copyStatus) {
           copyStatus.textContent = 'Address: ' + addr;
+        }
+      });
+    }
+
+    // Copy x402 curl snippet
+    var copyX402Btn = document.getElementById('btn-copy-x402');
+    var copyX402Status = document.getElementById('x402-copy-status');
+    if (copyX402Btn) {
+      copyX402Btn.addEventListener('click', function () {
+        var codeEl = document.getElementById('perp-x402-curl');
+        var snippet = codeEl ? codeEl.textContent : '';
+        if (navigator.clipboard && navigator.clipboard.writeText && snippet) {
+          navigator.clipboard.writeText(snippet).then(function () {
+            if (copyX402Status) copyX402Status.textContent = 'Copied x402 curl command.';
+          });
+        } else if (copyX402Status) {
+          copyX402Status.textContent = 'Select and copy the curl command.';
         }
       });
     }
@@ -383,6 +598,9 @@
           '<td>' + (n.isL1 ? '—' : (n.breakEvenTxs + ' txs')) + '</td>' +
           '</tr>';
       }).join('');
+
+      var gasActionSummary = document.getElementById('gas-action-summary');
+      if (gasActionSummary) gasActionSummary.textContent = buildGasActionSummary(res);
     }
 
     function renderApy() {
@@ -411,6 +629,15 @@
         (res.ilExceedsYield
           ? 'Warning: IL currently exceeds projected net staking/LP yield.'
           : 'Single-sided staking has 0% IL; LP positions remain net positive at this divergence.');
+
+      var apySummary = document.getElementById('apy-action-summary');
+      if (apySummary) {
+        apySummary.textContent = 'Projected net profit: ' + formatUsd(res.netProfitUsd, 2) + ' (' +
+          formatPct(res.netApyPct, 2) + ' Net APY). ' +
+          (res.ilExceedsYield
+            ? 'IL risk exceeds yield — consider delta-neutral perp carry or audited single-sided pools.'
+            : 'Verify pool token contract taxes & honeypot status before committing ' + formatUsd(res.principalUsd, 0) + '.');
+      }
     }
 
     function renderPerp() {
@@ -441,6 +668,14 @@
         'Maker round-trip (perp + spot hedge): ' + formatUsd(res.makerTotalFeesUsd, 2) +
         ' vs Taker round-trip: ' + formatUsd(res.takerTotalFeesUsd, 2) +
         ' | Margin required at ' + res.leverage + 'x: ' + formatUsd(res.marginRequiredUsd, 2);
+
+      var action = buildPerpActionSummary(res, selectedMarket);
+      var kickerEl = document.getElementById('perp-action-kicker');
+      var summaryEl = document.getElementById('perp-action-summary');
+      var curlEl = document.getElementById('perp-x402-curl');
+      if (kickerEl) kickerEl.textContent = action.kicker;
+      if (summaryEl) summaryEl.textContent = action.summary;
+      if (curlEl) curlEl.textContent = action.curl;
     }
 
     ['gas-eth-price', 'gas-l1-gwei', 'gas-units', 'gas-monthly-txs', 'gas-include-bridge'].forEach(function (id) {
@@ -453,12 +688,21 @@
     });
     ['perp-notional', 'perp-funding-8h', 'perp-maker-fee', 'perp-taker-fee', 'perp-spot-fee', 'perp-leverage', 'perp-days', 'perp-order-type'].forEach(function (id) {
       var el = document.getElementById(id);
-      if (el) el.addEventListener('input', renderPerp);
+      if (el) {
+        el.addEventListener('input', function () {
+          if (id === 'perp-funding-8h') {
+            selectedMarket = null;
+            document.querySelectorAll('.funding-chip').forEach(function (c) { c.classList.remove('active'); });
+          }
+          renderPerp();
+        });
+      }
     });
 
     renderGas();
     renderApy();
     renderPerp();
+    syncAllLiveFeeds();
   }
 
   if (typeof document !== 'undefined') {
@@ -472,9 +716,14 @@
   return {
     GAS_PRESETS: GAS_PRESETS,
     NETWORKS: NETWORKS,
+    parseHexGasPriceGwei: parseHexGasPriceGwei,
+    parseEthPricePayload: parseEthPricePayload,
+    normalizeFundingMarkets: normalizeFundingMarkets,
     calculateL2GasAndBridge: calculateL2GasAndBridge,
     calculateStakingApy: calculateStakingApy,
     calculatePerpFundingCarry: calculatePerpFundingCarry,
+    buildGasActionSummary: buildGasActionSummary,
+    buildPerpActionSummary: buildPerpActionSummary,
     formatUsd: formatUsd,
     formatPct: formatPct
   };
