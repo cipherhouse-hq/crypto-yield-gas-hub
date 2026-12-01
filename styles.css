@@ -102,33 +102,9 @@ a:hover {
   max-width: 760px;
 }
 
-.cyber-strip {
-  margin: 14px 0 14px;
-  padding: 12px 14px;
-  border: 1px solid #2e3a34;
-  border-radius: 10px;
-  background: #131b18;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  align-items: center;
-  justify-content: space-between;
-}
 
-.cyber-strip-copy {
-  font-size: 0.84rem;
-  color: #d6d3cb;
-}
 
-.cyber-strip-copy strong {
-  color: #4ade80;
-}
 
-.cyber-strip-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
 .pill-cta {
   display: inline-flex;
