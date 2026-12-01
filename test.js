@@ -174,7 +174,7 @@ test('HTML Hygiene: zero personal email/QuietStack leaks + full 4-portal CipherH
   assert(!/quietstack/i.test(html), 'Cross-brand QuietStack leak found in index.html');
   assert(html.includes('data-website-id="602910a4-1961-442e-9165-1c764be4c25b"'), 'CipherHouse Umami ID missing');
   assert(html.includes('ref=VV7NYW90'), 'Binance referral missing');
-  assert(html.includes('offer_code=CYBER40'), 'CYBER40 Gumroad offer missing');
+  assert(!html.includes('gumroad.com') && html.includes('crypto-alpha-scanner/#pro-kit'), 'Direct USDC kit link missing or Gumroad link left');
   assert(html.includes('https://cipherhouse-x402-api.pages.dev/'), 'x402 API portal missing');
   assert(html.includes('https://cipherhouse-alerts.pages.dev/'), 'Alerts portal missing');
   assert(html.includes('https://cipherhouse-sponsors.pages.dev/'), 'Sponsors portal missing');
