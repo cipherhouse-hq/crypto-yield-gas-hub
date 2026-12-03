@@ -178,7 +178,7 @@ test('HTML Hygiene: zero personal email/QuietStack leaks + full 4-portal CipherH
   assert(html.includes('https://cipherhouse-x402-api.pages.dev/'), 'x402 API portal missing');
   assert(html.includes('https://cipherhouse-alerts.pages.dev/'), 'Alerts portal missing');
   assert(html.includes('https://cipherhouse-sponsors.pages.dev/'), 'Sponsors portal missing');
-  assert(html.includes('support@ratingplay.cc'), 'Official CipherHouse/RatingPlay email missing');
+  assert(html.includes('cipherhouse@ratingplay.cc'), 'Official CipherHouse/RatingPlay email missing');
   assert.strictEqual((html.match(/name="twitter:card"/g) || []).length, 1, 'Duplicate twitter:card meta tag found');
 });
 

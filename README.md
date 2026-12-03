@@ -36,6 +36,6 @@ node test.js
 
 ## B2B Sponsorship & White-Label Widget Inquiries
 
-Want to sponsor a protocol slot or embed a custom white-label version of these calculators? Contact `support@ratingplay.cc`.
+Want to sponsor a protocol slot or embed a custom white-label version of these calculators? Contact `cipherhouse@ratingplay.cc`.
 
 Optional Base/EVM USDC tips: `0x9bf9be52795B16B15984Cb031bA26A8718a05737`
