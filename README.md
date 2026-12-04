@@ -1,10 +1,12 @@
 # Crypto Yield, L2 Gas & Fee Calculator Hub
 
+Zero-dependency L2 gas, staking APY compounding, and perpetual carry calculator suite for DeFi and L2 users — [Open live app](https://cipherhouse-hq.github.io/crypto-yield-gas-hub/).
+
 By [CipherHouse](https://cipherhouse-hq.github.io/) · [@cipher__house](https://x.com/cipher__house)
 
-Zero-dependency interactive DeFi & on-chain financial calculator suite built for high-intent crypto traders, L2 bridge users, and staking/carry desks.
+![L2 Gas and Bridge Cost Estimator](.github/screenshots/l2-gas-estimator.png)
 
-Live App: https://cipherhouse-hq.github.io/crypto-yield-gas-hub/
+![L2 network fee comparison table](.github/screenshots/l2-comparison-table.png)
 
 ## Included Calculators
 
